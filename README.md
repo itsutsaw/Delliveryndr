@@ -76,7 +76,13 @@ Run exactly one instance, and no other free service in the same Render workspace
 | Bonus: voice call | Not built |
 
 ## Test login
-The ops console password is the `OPS_PASSWORD` set on the deployment.
+Open the [ops console](https://dellivery-ndr-rescue-o1hu.onrender.com) and log in with the password `ndr`. It is public on purpose: all customers here are sandbox data.
+
+1. Click **Create test NDR** to start a conversation.
+2. Click **Open customer chat** to answer as the customer. This page needs no login.
+3. Click **Take over** to reply or book as the desk.
+
+The test hooks under `/api/eval` need no login either.
 
 ## AI usage log
 | Date | Tool | Used for |
