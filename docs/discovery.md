@@ -41,7 +41,7 @@ Sources: client brief, kick-off call, 2,000 NDR events, 300 sample conversations
 | Contacted within 30 min | not given | every NDR customer | First message time minus attempt time |
 | Cost per rescued shipment | not given | under ₹10 | (Messages + AI + hosting) / rescued |
 
-**Rescued** means the customer agreed to a new attempt and the TMS accepted it. It does not mean delivered: that needs courier results, which should be the first number checked in week 1.
+**Rescued** means the customer confirmed a fix (new slot, corrected address or online payment) and the TMS saved it. It does not mean delivered: that needs courier results, the first number to check in week 1.
 
 ## Scope
 **In:** NDR polling, chat in English, Hinglish, Hindi and Tamil, new slot, address correction with pincode check, switch to prepaid, RTO confirmation, one reminder, opt-out, TMS write-back, timeline, ops console with takeover.

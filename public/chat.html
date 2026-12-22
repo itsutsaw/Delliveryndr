@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dellivery chat</title>
+<style>
+  * { box-sizing: border-box } body { margin: 0; font: 16px/1.4 system-ui, "Noto Sans Devanagari", "Noto Sans Tamil", sans-serif; background: #d9d4cc; color: #14201c }
+  main { max-width: 480px; height: 100dvh; margin: auto; display: flex; flex-direction: column; background: #efe9e0 }
+  header { background: #0b5c4c; color: #fff; padding: 12px 16px } header b { display: block } header span { font-size: 13px; opacity: .85 }
+  #log { flex: 1; overflow-y: auto; padding: 16px 12px; display: flex; flex-direction: column; gap: 6px }
+  .m { max-width: 82%; padding: 7px 10px 5px; border-radius: 10px; background: #fff; white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start }
+  .m.customer { align-self: flex-end; background: #d6f5c9 } .m small { display: block; text-align: right; font-size: 11px; color: #5b6661 }
+  form { display: flex; gap: 8px; padding: 10px } input { flex: 1; min-width: 0; font: inherit; padding: 11px 16px; border: 1px solid #c4bdb2; border-radius: 22px; background: #fff; color: inherit }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 22px; padding: 0 18px; background: #0b5c4c; color: #fff; cursor: pointer } button:disabled { opacity: .5 }
+  :focus-visible { outline: 3px solid #1a8fe3; outline-offset: 1px } #note { min-height: 20px; padding: 0 16px; font-size: 13px; color: #5b6661 }
+</style>
+</head>
+<body>
+<main>
+  <header><b>Dellivery</b><span id="brand">Delivery support</span></header>
+  <div id="log" role="log" aria-live="polite"></div>
+  <div id="note" role="status"></div>
+  <form id="f"><input id="t" aria-label="Message" placeholder="Type a message" autocomplete="off" maxlength="1000"><button>Send</button></form>
+</main>
+<script>
+  const api = '/api/chat/' + location.pathname.split('/').pop();
+  const $ = (id) => document.getElementById(id);
+  let lastId = 0;
+  function draw(messages) {
+    for (const m of messages) {
+      if (m.id <= lastId) continue;
+      lastId = m.id;
+      const el = document.createElement('div');
+      el.className = 'm ' + m.from;
+      el.textContent = m.text;
+      const time = document.createElement('small');
+      time.textContent = new Date(m.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      el.append(time);
+      $('log').append(el);
+      $('log').scrollTop = $('log').scrollHeight;
+    }
+  }
+  async function load() {
+    try {
+      const r = await fetch(api);
+      if (r.status === 404) { $('note').textContent = 'This chat link is not valid.'; return false; }
+      const d = await r.json();
+      $('brand').textContent = 'About your ' + d.brand + ' order';
+      draw(d.messages);
+    } catch { /* offline: the next round tries again */ }
+    return true;
+  }
+  $('f').onsubmit = async (e) => {
+    e.preventDefault();
+    const text = $('t').value.trim();
+    if (!text) return;
+    $('t').value = '';
+    $('note').textContent = 'Sending…';
+    try {
+      const r = await fetch(api, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) });
+      if (!r.ok) throw 0;
+      $('note').textContent = '';
+      await load();
+    } catch { $('note').textContent = 'Not sent. Please try again.'; $('t').value = text; }
+  };
+  (async function loop() { if (await load()) setTimeout(loop, 2500); })();
+</script>
+</body>
+</html>

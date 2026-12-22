@@ -29,7 +29,7 @@ export function startLanguage(s: Shipment): Lang {
 export function start(ctx: Context): Turn {
   const lang = startLanguage(ctx.shipment);
   const state: State = {
-    lang, stage: 'open', draft: {}, misses: 0, notOrdered: false, completed: [],
+    lang, stage: 'open', draft: {}, misses: 0, notOrdered: false, completed: [], saving: false,
     asking: ['CUSTOMER_REFUSED', 'CUSTOMER_NOT_REACHABLE'].includes(ctx.shipment.reason) ? 'want' : null,
   };
   return { state, replies: [R.opening(ctx.shipment, lang, bookableDates(ctx.now))], actions: [] };
@@ -61,6 +61,8 @@ export async function handle(prev: State, text: string, ctx: Context): Promise<T
     state.draft = {};
     return reply(R.say('close', l));
   }
+  // With the desk: keep helping if the customer asks for something concrete.
+  if (state.stage === 'handoff' && (state.saving || !actionable)) return reply(R.say('handoff', l));
   if (u.human) return handoff(state, 'customer asked for a person');
 
   if (state.completed.length && !canStillAdd(state, u)) {
@@ -98,9 +100,11 @@ export function afterWrite(prev: State, actions: Action[], ok: boolean, ctx: Con
   if (actions.some((a) => a.type === 'opt_out')) return { state, replies: [R.say('optedOut', l)], actions: [] };
   if (!ok) {
     state.stage = 'handoff';
+    state.saving = true;
     return { state, replies: [R.say('writeFailed', l)], actions: [] };
   }
   const draft = state.draft;
+  state.saving = false;
   state.completed.push(...actions.map((a) => a.type));
   state.draft = {};
   state.asking = null;

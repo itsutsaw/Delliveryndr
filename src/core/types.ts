@@ -50,4 +50,6 @@ export interface State {
   notOrdered: boolean;
   /** Writes already accepted by the TMS. Guards against a second booking. */
   completed: Action['type'][];
+  /** A confirmed write is still being retried; accept nothing new until it settles. */
+  saving: boolean;
 }
