@@ -1,0 +1,18 @@
+# Render blueprint: one free web service. The database is a Supabase project.
+services:
+  - type: web
+    name: dellivery-ndr-rescue
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - { key: NODE_VERSION, value: "22" }
+      - { key: EVAL_HOOKS, value: "1" }
+      # Render asks for these when you create the service. Never put values here.
+      - { key: DATABASE_URL, sync: false }
+      - { key: DATABASE_CA, sync: false }
+      - { key: TMS_API_KEY, sync: false }
+      - { key: OPS_PASSWORD, sync: false }

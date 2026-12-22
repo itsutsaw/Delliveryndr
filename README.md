@@ -36,6 +36,26 @@ Set `TEST_DATABASE_URL` to run the tests on a real Postgres. Use an empty databa
 
 **Eval result: 300 of 300.** The rules were tuned on these same conversations, which are templated, so expect less on real chats.
 
+## Deploy for free
+The app runs on a Render free web service and the data lives in a Supabase free project.
+
+1. **Supabase:** create a project. Under **Connect**, copy the **Session pooler** connection string and put your database password in it. In the database settings, download the SSL certificate.
+2. **TMS key:** create one and keep it private:
+   ```bash
+   curl -X POST https://d2fx6o52qv8n2b.cloudfront.net/v1/sandbox/tenants -H 'content-type: application/json' -d '{"name":"ndr-rescue"}'
+   ```
+3. **Render:** choose **New > Blueprint** and select this repository. Enter:
+
+   | Variable | Value |
+   |---|---|
+   | `DATABASE_URL` | The Session pooler string |
+   | `DATABASE_CA` | The full text of the certificate file |
+   | `TMS_API_KEY` | The key from step 2 |
+   | `OPS_PASSWORD` | A password for the ops console |
+4. **Keep it awake:** have an uptime monitor open `https://<your-app>/healthz` every 5 minutes. A free Render service sleeps after 15 minutes without traffic.
+
+Run exactly one instance, and no other free service in the same Render workspace: the 750 free hours are shared.
+
 ## Feature status
 | Item | Status |
 |---|---|

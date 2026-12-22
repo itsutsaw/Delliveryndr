@@ -8,9 +8,11 @@ const num = (name: string, fallback: number) => {
 export const config = {
   port: num('PORT', 3000),
   databaseUrl: env.DATABASE_URL ?? '',
+  /** PEM certificate of the database's own CA, needed for Supabase. */
+  databaseCa: env.DATABASE_CA ?? '',
   tmsUrl: env.TMS_BASE_URL ?? 'https://d2fx6o52qv8n2b.cloudfront.net',
   tmsKey: env.TMS_API_KEY ?? '',
-  publicUrl: env.PUBLIC_URL ?? '',
+  publicUrl: env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || '',
   opsPassword: env.OPS_PASSWORD ?? '',
   evalHooks: env.EVAL_HOOKS === '1',
   pollMinutes: num('POLL_MINUTES', 5),

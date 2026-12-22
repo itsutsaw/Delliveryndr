@@ -48,14 +48,25 @@ const SCHEMA = [
     created_at timestamptz not null)`,
   `create index if not exists writes_pending on writes(status) where status = 'pending'`,
   `create table if not exists opt_outs (phone text primary key, at timestamptz not null)`,
+  // Supabase serves the public schema over a web API. With row-level security on and
+  // no policies, that API sees nothing; this app connects as the owner and is unaffected.
+  ...['accounts', 'conversations', 'events', 'writes', 'opt_outs'].map((t) => `alter table ${t} enable row level security`),
 ];
+
+/** Remote databases always use TLS with a verified certificate; only localhost may go without. */
+function connection(url: string, ca: string) {
+  const u = new URL(url);
+  const local = ['localhost', '127.0.0.1'].includes(u.hostname);
+  u.searchParams.delete('sslmode'); // it would override the settings below
+  return { connectionString: u.toString(), ssl: ca || !local ? { ca: ca || undefined, rejectUnauthorized: true } : undefined };
+}
 
 /** Real Postgres when DATABASE_URL is set; otherwise Postgres compiled to WASM (local runs and tests). */
 export async function openDb(url = config.databaseUrl, dir?: string): Promise<Db> {
   let db: Db;
   if (url) {
     const { default: pg } = await import('pg');
-    const pool = new pg.Pool({ connectionString: url, max: 8 });
+    const pool = new pg.Pool({ ...connection(url, config.databaseCa), max: 8 });
     pool.on('error', () => { /* an idle connection dropped; the pool opens a new one */ });
     db = { query: async (sql, params) => (await pool.query(sql, params as any[])).rows, close: () => pool.end() };
   } else {
