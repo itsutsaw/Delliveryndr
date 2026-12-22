@@ -94,6 +94,8 @@ const HINGLISH = rx(
   "kl|subh|hai|hain|hoon|hu|kya|kyun?|nahi|nahin|nhi|haa?n|kal|parso|parson|aaj|subah|shaam|sham|dopahar|bhej|bhejo|karo|kar|do|mera|mujhe|main|maine|ghar|galat|sahi|theek|thik|chah?iye|aa ?jao|bhaiya|ke|ka|ki|ko|pe|mein|tha|wapas|beka+r|paga+l|mat|tum|aap|baje|paas|raha|rahi|abhi|bilkul|accha|batao|kaun|bandh?|lunga",
 );
 const TANGLISH = rx('naalai\\w*|nalaiku|naalaiku|vendam|venum|vaanga|illai|aama|seri|anuppunga|kaalai|maalai|panna\\w*|enna');
+// Enough on their own to call a short message English ("tmrw evng pls").
+const ENGLISH_SHORT = rx('tomorrow|tmrw|today|tonight|morning|mrng|afternoon|evening|evng|eve|please|pls|deliver|return|(?:mon|tues|wednes|thurs|fri|satur)day');
 // "do" and "main" are also English words, so they do not count on their own.
 const ENGLISH_TOO = new Set(['do', 'main', 'ha', 'hu', 'ka', 'ki', 'ko', 'pe', 'mat', 'kar']);
 const ADDRESS_WORDS = /(?<![a-z])(?:flat|house|plot|h\.? ?no|door|floor|block|apartments?|road|street|nagar|sector|lane|cross|colony|extension|stage|salai|gali|makan|society|tower|marg|enclave|layout|phase|heights|residency|villas?|chowk|bagh|vihar|puram|ghar no)(?![a-z])|मकान|गली|नगर|सेक्टर|फ्लैट|தெரு|நகர்|வீடு|சாலை/i;
@@ -111,7 +113,7 @@ export function detectLang(text: string): Lang | null {
   const latin = (t.match(/[a-z']+/g) ?? []).filter((w) => !/^(stop|ok|okay|upi|cancel|pincode|pin|landmark)$/.test(w));
   // Address fragments are written in Latin script by everyone: weak evidence.
   return latin.length >= 2 && hit(t, rx("i|my|the|is|it|you|your|please|yes|want|what|can|me|not|don't|to|on|and|sorry|this")) ? 'en'
-    : /^(yes|yeah|no|sure|correct|thanks?|tomorrow|today)\b/.test(t) ? 'en' : null;
+    : /^(yes|yeah|no|sure|correct|thanks?)\b/.test(t) || hit(t, ENGLISH_SHORT) ? 'en' : null;
 }
 
 // ---- when ---------------------------------------------------------------

@@ -138,3 +138,10 @@ test('off-topic messages naming a day are not bookings', async () => {
     assert.equal(r.replies.length, 2, t);
   }
 });
+
+test('short messages switch the language only when they show one', () => {
+  const lang = (t: string) => understand(t, '2026-12-22').lang;
+  for (const t of ['tmrw evng pls', 'Friday morning', 'tomorrow', 'return it']) assert.equal(lang(t), 'en', t);
+  for (const t of ['kal evening', 'morning mein aana', 'return kar do']) assert.equal(lang(t), 'hinglish', t);
+  for (const t of ['STOP', '560038', 'ok', 'SBI ATM', 'Flat 302, Shanti Apartments']) assert.equal(lang(t), null, t);
+});
