@@ -34,7 +34,12 @@ Open http://localhost:3000 and log in with `OPS_PASSWORD`. **Create test NDR** s
 
 Set `TEST_DATABASE_URL` to run the tests on a real Postgres. Use an empty database.
 
-**Eval result: 300 of 300.** The rules were tuned on these same conversations, which are templated, so expect less on real chats.
+| Test set | Correct on first try | After fixes |
+|---|---|---|
+| 300 pilot conversations | Rules were tuned on these | 300 of 300 |
+| 162 hand-written messy conversations | 135 (83%) | 162 |
+
+The messy set (`test/messy.test.ts`) has typos, mixed languages, changes of mind and abuse. It was written in three batches, each scored before any fix, so **83% is the honest estimate for messages like these that the rules have not seen**. Most misses led to a repeated question or the desk, because nothing is saved without a confirmation.
 
 ## Deploy for free
 The app runs on a Render free web service and the data lives in a Supabase free project.

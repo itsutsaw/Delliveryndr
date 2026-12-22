@@ -52,6 +52,9 @@ export async function handle(prev: State, text: string, ctx: Context): Promise<T
   const l = state.lang;
   fillAskedField(state, text, u);
 
+  // "Come near the bus stop" is a note to the courier unless the address is the problem.
+  const onlyLandmark = u.address.landmark !== undefined && !u.address.line1 && !u.address.pincode && !u.badPincode;
+  if (onlyLandmark && ctx.shipment.reason !== 'ADDRESS_ISSUE' && !state.draft.address) u.address = {};
   const hasAddress = Object.keys(u.address).length > 0 || u.badPincode !== null;
   const actionable = Boolean(u.date || u.slot || u.prepaid || u.rto || u.unavailable || hasAddress);
   const confirming = state.stage === 'confirm';
@@ -162,7 +165,12 @@ function mergeIntoDraft(state: State, u: Understanding, s: Shipment): void {
   if (u.unavailable) delete d.date;
   if (u.prepaid) d.prepaid = true;
   if (Object.keys(u.address).length || u.badPincode) {
-    d.address = { ...(d.address ?? knownAddress(s)), ...u.address };
+    const base = d.address ?? knownAddress(s);
+    d.address = { ...base, ...u.address };
+    // "No, flat 303" corrects the first part of the address, not the whole line.
+    if (d.address.line1 && base.line1?.includes(',') && u.address.line1 && !u.address.line1.includes(',') && !u.address.pincode) {
+      d.address.line1 = [u.address.line1, ...base.line1.split(', ').slice(1)].join(', ');
+    }
     if (u.badPincode) delete d.address.pincode;
   }
 }
@@ -225,7 +233,7 @@ function askAgain(
   ask: (asking: State['asking'], ...replies: string[]) => Turn,
 ): Turn {
   const l = state.lang;
-  if (state.asking === 'want' && u.no && !u.offTopic) {
+  if (state.asking === 'want' && u.bareNo && !u.offTopic) {
     state.draft = { rto: true };
     state.stage = 'confirm';
     state.asking = null;

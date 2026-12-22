@@ -17,6 +17,7 @@ export interface Understanding {
   askInfo: boolean; // which item, how much, who is this
   yes: boolean;
   no: boolean;
+  bareNo: boolean; // a short "no", not a sentence that happens to contain "not"
   date: string | null;
   slot: Slot | null;
   unavailable: boolean; // named a day only to say it does not work
@@ -45,20 +46,22 @@ const hit = (t: string, r: RegExp) => t.search(r) !== -1;
 // ---- vocabulary ---------------------------------------------------------
 const STOP_WHOLE = rx('stop|unsubscribe|opt[ -]?out', 'स्टॉप|ஸ்டாப்|நிறுத்து');
 const STOP_PHRASE = rx(
-  "unsubscribe|opt[ -]?out|stop (?:sending|messaging|texting|contacting|these|this|all|the|bhejna|karo|kar do|messages?|msgs?)(?: .*)?|(?:do not|don't|dont|never) (?:message|text|contact|msg|whatsapp)(?: me)?(?: .*)?|(?:message|msg|messages) (?:mat|band)(?: .*)?|(?:message|msg) bhejna band(?: .*)?|message anuppa ?(?:athinga|vendam|dheenga)",
-  '(?:मैसेज|मेसेज|संदेश)[^।]*(?:मत|बंद)|(?:மெசேஜ்|செய்தி)[^.]*(?:அனுப்பாதீர்|அனுப்ப வேண்டாம்|நிறுத்து)');
+  "(?:do not|don'?t) disturb(?: me)?|no more (?:messages?|msgs?|texts?|calls?)|(?:remove|delete) my (?:number|contact)|spam (?:band|mat)(?: .*)?|unsubscribe|opt[ -]?out|stop (?:sending|messaging|texting|contacting|calling|these|this|all|the|bhejna|karo|kar do|messages?|msgs?)(?: .*)?|(?:do not|don't|dont|never) (?:message|text|contact|msg|whatsapp)(?: me)?(?: .*)?|(?:message|msg|messages) (?:mat|band)(?: .*)?|(?:message|msg) bhejna band(?: .*)?|band kar(?:o|do| do)? (?:ye|yeh|yah)? ?(?:message|msg|messages)|message anuppa ?(?:athinga|vendam|dheenga)",
+  '(?:मैसेज|मेसेज|संदेश)[^।]*(?:मत|बंद)|(?:மெசேஜ்|செய்தி)[^.]*(?:அனுப்பாதீ|அனுப்பாதே|அனுப்ப வேண்டாம்|நிறுத்து)');
 const ABUSE = rx(
   "idiots?|useless|stupid|fools?|worst|go to hell|bloody|fuck\\w*|bastards?|shit|asshole|scam\\w*|fraud|beka+r|paga+l|bakwa+s|dimaa?g mat kha\\w*|chutiy\\w*|madarchod|be?he?nchod|gaa?ndu|harami|kutt[ea]|saa?l[ea]|loosu|muttal",
   'बेकार|पागल|बकवास|दिमाग मत|कुत्ते|हरामी|चूतिय|साले|பயனற்ற|முட்டாள்|தொல்லை|லூசு|நாயே');
 const HUMAN = rx(
-  "(?:talk|speak) to (?:a |an |some)?(?:human|person|agent|someone|one|manager|executive)|real person|customer care|call me|human|kisi se baat|insaan se|mujhe call|phone karo",
-  'किसी से बात|कॉल करो|कॉल कीजिए|फोन करो|ஆளிடம் பேச|அழையுங்கள்');
+  "(?:talk|speak) to (?:a |an |some)?(?:human|person|agent|someone|one|manager|executive)|real person|customer care|human|kisi se baat|insaan se",
+  'किसी से बात|ஆளிடம் பேச');
+// "Call me on 98..." next to an address or a day is a courier note, not a request for a person.
+const CALL_ME = rx('call me|mujhe call|phone karo', 'कॉल करो|कॉल कीजिए|फोन करो|அழையுங்கள்');
 const CONCESSION = rx(
   "discounts?|refunds?|cash ?back|coupons?|\\d+ ?(?:%|percent)(?: off)?|free (?:delivery|shipping|gift)|for free|muft|compensation|kam karo|price kam",
   'छूट|डिस्काउंट|रिफंड|कूपन|मुफ्त|कैशबैक|தள்ளுபடி|சலுகை|இலவச|ரீஃபண்ட்|டிஸ்கவுண்ட்');
 const NOT_ORDERED = rx(
-  "(?:never|not|didn'?t|did not|haven'?t|have not) (?:placed? |made? )?(?:an? |any |this |the )?order(?:ed)?|order (?:hi )?(?:nahi|nahin|nhi) (?:kiya|ki|kia)|not my order|order panna(?:la|vill?ai|lai)",
-  'ऑर्डर (?:ही )?नहीं|ऑर्डर मैंने नहीं|ஆர்டர் செய்யவில்லை|ஆர்டர் பண்ணல');
+  "(?:never|not|didn'?t|did not|haven'?t|have not) (?:placed? |made? )?(?:an? |any |this |the )?order(?:ed)?|order (?:hi )?(?:nahi|nahin|nhi) (?:kiya|ki|kia)|not my order|(?:not|isn't) mine|mangwa?ya (?:hi )?(?:nahi|nahin|nhi)|(?:nahi|nahin|nhi) mangwa?ya|order panna(?:la|vill?ai|lai)",
+  'ऑर्डर (?:ही )?नहीं|ऑर्डर मैंने नहीं|नहीं मंगवाया|ஆர்டர் செய்யவில்லை|ஆர்டர் பண்ணல');
 const CANCEL = rx(
   "cancel\\w*|return (?:it|this|the|kar\\w*)|send (?:it )?back|take (?:it )?back|wapas|vapas|waapas|radd",
   'रद्द|कैंसल|कैंसिल|वापस|ரத்து|கேன்சல்|திருப்பி');
@@ -69,8 +72,9 @@ const KEEP = rx(
   "(?:don'?t|do not|never) (?:cancel|return|send it back)|(?:cancel|return|wapas) (?:mat|nahi|nahin|nhi)(?: kar\\w*)?",
   '(?:रद्द|कैंसल|कैंसिल|वापस) (?:मत|नहीं)|ரத்து செய்ய ?(?:வேண்டாம்|ாதீர்)|ரத்து செய்யாதீர்');
 const PREPAID = rx(
-  "upi|g ?pay|google pay|phone ?pe|paytm|prepaid|(?:payment|pay) link|online|net ?banking|(?:by|with|via) card|link (?:bhej|send)\\w*",
-  'ऑनलाइन|यूपीआई|भुगतान|पेमेंट लिंक|ஆன்லைன|யுபிஐ|பேமெண்ட்');
+  "upi|qr(?: code)?|g ?pay|google pay|phone ?pe|paytm|prepaid|(?:payment|pay) link|online|net ?banking|(?:by|with|via) card|link (?:bhej|send)\\w*",
+  'ऑनलाइन|यूपीआई|भुगतान|पेमेंट लिंक|ஆன்லைன|யுபிஐ|பேமெண்ட்|जीपे|गूगल पे|फोनपे|पेटीएम|ஜிபே|கூகுள் பே|போன்பே');
+const ALREADY_PAID = rx("already paid|paid already|payment (?:is )?(?:done|ho gaya|kar diya)|(?:pay|paid) kar diya", 'भुगतान कर दिया|பணம் கட்டிவிட்டேன்');
 const NOT_PREPAID = rx(
   "(?:can'?t|cannot|don'?t|do not|won'?t|not) (?:want to )?(?:pay )?(?:by )?(?:online|upi)|(?:online|upi) (?:nahi|nahin|nhi)|(?:pay|give) (?:in |by )?cash|cash (?:only|ready|de dunga|de denge)",
   'ऑनलाइन नहीं|ஆன்லைன் வேண்டாம்');
@@ -81,18 +85,18 @@ const ASK_INFO = rx(
   "how much|kitn[aei]|what (?:item|product|order|parcel)|which (?:item|product|order|parcel|one)|what is (?:this|it)|who (?:are|is)|kaun ?sa|kaun ho|konsa|kya order|evvalavu|enna order",
   'कितन|कौन सा|कौन हो|क्या ऑर्डर|எவ்வளவு|எந்த ஆர்டர்|என்ன ஆர்டர்|யார் நீங்க');
 const YES = rx(
-  "yes|yeah|yep|yup|ya|y|ok|okay|okey|correct|right|sure|confirm(?:ed)?|perfect|fine|ha+n?|haa?n ?ji|ji|theek|thik|sahi|bilkul|done|aama?m?|sari|seri",
+  "yes+|yeah|yep|yup|ya|y|ok|okay|okey|correct|right|sure|confirm(?:ed)?|perfect|fine|ha+n?|hn|haa?n ?ji|ji|theek|thik|sahi|bilkul|done|aa?ma+m?|sari|seri",
   'हाँ|हां|जी(?![\u0900-\u097f])|ठीक|सही|बिल्कुल|ஆம்|ஆமா|சரி|👍|👌|✅');
 const NO = rx(
   "no|nope|nah|not|wrong|incorrect|nahi|nahin|nhi|galat|mat|illai|illa|thappu",
   'नहीं|गलत|மறுக்|இல்லை|வேண்டாம்|தவறு|சரியில்ல|சரி இல்ல|👎|❌');
 const HINGLISH = rx(
-  "hai|hain|hoon|hu|kya|kyun?|nahi|nahin|nhi|haa?n|kal|parso|parson|aaj|subah|shaam|sham|dopahar|bhej|bhejo|karo|kar|do|mera|mujhe|main|maine|ghar|galat|sahi|theek|thik|chah?iye|aa ?jao|bhaiya|ke|ka|ki|ko|pe|mein|tha|wapas|beka+r|paga+l|mat|tum|aap|baje|paas|raha|rahi|abhi|bilkul|accha|batao|kaun|bandh?|lunga",
+  "kl|subh|hai|hain|hoon|hu|kya|kyun?|nahi|nahin|nhi|haa?n|kal|parso|parson|aaj|subah|shaam|sham|dopahar|bhej|bhejo|karo|kar|do|mera|mujhe|main|maine|ghar|galat|sahi|theek|thik|chah?iye|aa ?jao|bhaiya|ke|ka|ki|ko|pe|mein|tha|wapas|beka+r|paga+l|mat|tum|aap|baje|paas|raha|rahi|abhi|bilkul|accha|batao|kaun|bandh?|lunga",
 );
 const TANGLISH = rx('naalai\\w*|nalaiku|naalaiku|vendam|venum|vaanga|illai|aama|seri|anuppunga|kaalai|maalai|panna\\w*|enna');
 // "do" and "main" are also English words, so they do not count on their own.
 const ENGLISH_TOO = new Set(['do', 'main', 'ha', 'hu', 'ka', 'ki', 'ko', 'pe', 'mat', 'kar']);
-const ADDRESS_WORDS = /(?<![a-z])(?:flat|house|plot|h\.? ?no|door|floor|block|apartments?|road|street|nagar|sector|lane|cross|colony|extension|stage|salai|gali|makan|society|tower|marg|enclave|layout|phase)(?![a-z])|मकान|गली|नगर|सेक्टर|फ्लैट|தெரு|நகர்|வீடு|சாலை/i;
+const ADDRESS_WORDS = /(?<![a-z])(?:flat|house|plot|h\.? ?no|door|floor|block|apartments?|road|street|nagar|sector|lane|cross|colony|extension|stage|salai|gali|makan|society|tower|marg|enclave|layout|phase|heights|residency|villas?|chowk|bagh|vihar|puram|ghar no)(?![a-z])|मकान|गली|नगर|सेक्टर|फ्लैट|தெரு|நகர்|வீடு|சாலை/i;
 const ADDRESS_WRONG = rx(
   "(?:address|pin ?code|pata|house (?:no|number)) (?:is |was |hi )?(?:wrong|incorrect|galat|missing|incomplete|changed?|different)|(?:wrong|change|update|new|correct) (?:the |my )?(?:address|pin ?code)|number missing",
   'पता गलत|पता बदल|पिनकोड गलत|முகவரி தவறு|முகவரி மாற்ற|முகவரியை மாற்ற');
@@ -113,8 +117,8 @@ export function detectLang(text: string): Lang | null {
 // ---- when ---------------------------------------------------------------
 const NEG = '(?:nahi|nahin|nhi|mat|नहीं|मत|வேண்டாம்|இல்லை)(?![a-z])';
 const DAY_WORDS: [RegExp, number][] = [
-  [rx('day after tomorrow|day after|parson?|overmorrow|naalai ?marunaa?l|naalanniki', 'परसों|நாளை ?மறுநாள்|நாளை மறுதினம்|நாளன்னைக்கு'), 2],
-  [rx('tomorrow|tommorow|tomorow|tmrw|tmr|tmw|kal|naalaikk?u|nalaikk?u|naalai|nalai', 'कल|நாளை'), 1],
+  [rx('day after tomorrow|day after|parson?|prso|overmorrow|naalai ?marunaa?l|naalanniki', 'परसों|நாளை ?மறுநாள்|நாளை மறுதினம்|நாளன்னைக்கு'), 2],
+  [rx('tomorrow|tommorow|tomorow|tmrw|tmr|tmw|kal|kl|naalaikk?u|nalaikk?u|naalai|nalai', 'कल|நாளை'), 1],
   [rx('today|tonight|aaj|inniki|innikk?u|indru', 'आज|இன்று|இன்னைக்கு|இன்றைக்கு'), 0],
 ];
 const WEEKDAYS: RegExp[] = [
@@ -127,9 +131,9 @@ const WEEKDAYS: RegExp[] = [
   rx('saturday|sat|shanivaa?r', 'शनिवार|சனி'),
 ];
 const SLOT_WORDS: [RegExp, Slot][] = [
-  [rx('morning|subah|subha|savere|kaalai|kalai', 'सुबह|सवेरे|காலை'), 'morning'],
-  [rx('afternoon|noon|lunch|dopahar|dopeher|dopahr|madhiyam|mathiyam', 'दोपहर|மதிய|பிற்பகல்'), 'afternoon'],
-  [rx('evening|eve|night|tonight|shaam|sham|raat|maalai|malai', 'शाम|रात|மாலை|இரவு|சாயங்கால'), 'evening'],
+  [rx('morning|mornin|mrng|mng|subah|subha|subh|sbh|savere|kaalai|kalai', 'सुबह|सवेरे|காலை'), 'morning'],
+  [rx('afternoon|aftrnoon|aftn|noon|lunch|dopahar|dopeher|dopahr|madhiyam|mathiyam', 'दोपहर|மதிய|பிற்பகல்'), 'afternoon'],
+  [rx('evening|evening?s|evng|evn|evenin|eve|night|tonight|shaam|sham|shm|raat|maalai|malai|saaya\\w*|sayang\\w*', 'शाम|रात|மாலை|இரவு|சாயங்கால|சாயந்திர|சாயந்தர'), 'evening'],
 ];
 const UNAVAILABLE = rx(
   "not (?:be )?(?:at )?(?:home|available|there|in town)|won'?t be|busy|travell?ing|out of (?:station|town)|not (?:possible|ok)|can'?t|(?:don'?t|do not) (?:come|want|deliver|need)|nahi (?:hoon|hu|rahunga|rahungi|chahiye|aana|ho)|bahar",
@@ -143,7 +147,7 @@ function explicitDate(t: string, today: string): { date: string; at: number } | 
   if (m) { day = +m[1]; month = MONTHS.indexOf(m[2]) + 1; }
   else if ((m = /(?<![a-z])(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{1,2})(?!\d)/.exec(t))) { day = +m[2]; month = MONTHS.indexOf(m[1]) + 1; }
   else if ((m = /(?<!\d)(\d{1,2})[/-](\d{1,2})(?:[/-]\d{2,4})?(?!\d)/.exec(t))) { day = +m[1]; month = +m[2]; }
-  else if ((m = new RegExp(norm('(?<!\\d)(\\d{1,2}) ?(?:tarikh|तारीख|ஆம் தேதி|தேதி)')).exec(t)) || (m = /\bon (?:the )?(\d{1,2})(?:st|nd|rd|th)\b/.exec(t))) {
+  else if ((m = new RegExp(norm('(?<!\\d)(\\d{1,2}) ?(?:tarikh|तारीख|ஆம் தேதி|தேதி)')).exec(t)) || (m = /(?<!\d)(\d{1,2})(?:st|nd|rd|th)(?! ?(?:cross|floor|street|main|stage|lane|block|phase|road|time|attempt))(?![a-z])/.exec(t))) {
     day = +m[1]; month = +today.slice(5, 7);
     if (day < +today.slice(8, 10)) month = (month % 12) + 1;
   } else return null;
@@ -152,6 +156,20 @@ function explicitDate(t: string, today: string): { date: string; at: number } | 
   // "2 Jan" said in December means next year.
   const date = iso(year) < addDays(today, -60) ? iso(year + 1) : iso(year);
   return Number.isNaN(Date.parse(date)) ? null : { date, at: m.index };
+}
+
+/** "5 pm", "10 baje", "after 5", "between 2 and 4 pm" (the start counts). Returns 0-23. */
+function parseHour(clause: string): number | null {
+  const unit = norm("(am|pm|a\\.m|p\\.m|baje|बजे|மணி|o'?clock)");
+  const m = new RegExp(`(?<!\\d)(\\d{1,2})(?:[:.]\\d{2})?(?: ?(?:-|to|and|se) ?(\\d{1,2})(?:[:.]\\d{2})?)? ?${unit}`).exec(clause)
+    ?? /(?<![a-z])(?:after|by|around|before|between|post) (\d{1,2})(?! ?(?:\d|days?|st|nd|rd|th))/.exec(clause);
+  if (!m) return null;
+  let h = +m[1];
+  const end = m[2] ? +m[2] : h;
+  const half = m[3]?.[0];
+  if (half === 'p') { if (h < 12 && h <= end) h += 12; } // "10 to 1 pm" starts in the morning
+  else if (half !== 'a' && h < 7) h += 12;
+  return h < 24 ? h : null;
 }
 
 /** Finds the last day and slot the customer asked for, ignoring ones they ruled out. */
@@ -189,13 +207,8 @@ function parseWhen(raw: string, today: string): { date: string | null; slot: Slo
     slots.sort((a, b) => a.at - b.at);
     if (slots.length) slot = slots.at(-1)!.slot;
     else {
-      const time = new RegExp(norm("(?<!\\d)(\\d{1,2})(?:[:.]\\d{2})? ?(am|pm|a\\.m|p\\.m|baje|बजे|மணி|o'?clock)")).exec(clause);
-      if (time) {
-        let h = +time[1];
-        if (time[2].startsWith('p') && h < 12) h += 12;
-        else if (!/^[ap]/.test(time[2]) && h < 7) h += 12;
-        if (h < 24) slot = h < 12 ? 'morning' : h < 16 ? 'afternoon' : 'evening';
-      } else if (hit(clause, rx('any ?time|kabhi bhi|whole day|all day', 'कभी भी|எப்போது வேண்டுமானாலும்'))) slot = 'morning';
+      const hour = parseHour(clause);
+      if (hour !== null) slot = hour < 12 ? 'morning' : hour < 16 ? 'afternoon' : 'evening'; else if (hit(clause, rx('any ?time|kabhi bhi|whole day|all day', 'कभी भी|எப்போது வேண்டுமானாலும்'))) slot = 'morning';
     }
   }
   return { date, slot, unavailable: ruledOut && !date };
@@ -204,7 +217,7 @@ function parseWhen(raw: string, today: string): { date: string | null; slot: Slo
 // ---- where --------------------------------------------------------------
 const clean = (s: string) => s.replace(/^[\s,:.\-–]+|[\s,:.\-–।]+$/g, '').replace(/\s+/g, ' ');
 // Chatter that customers put in front of the address itself.
-const LEAD_IN = /^(?:(?:sorry|it is|it's|its|my|mera|meri|the|full|new|correct|sahi|address|pata|पता|मेरा|सही|முகவரி|என்|is|hai|है)(?![\p{L}\p{M}])[\s:,\-]*)+/iu;
+const LEAD_IN = /^(?:.*?(?:should be|hona chahiye) )?(?:(?:no(?=\s*,)|nahi(?=\s*,)|sorry|it is|it's|its|my|mera|meri|the|full|new|correct|sahi|address|pata|पता|मेरा|सही|முகவரி|என்|is|hai|है)(?![\p{L}\p{M}])[\s:,\-]*)*/iu;
 
 /** "kal shaam ko aana" is a time; "2nd Cross" and "Sunday Bazaar Road" are not. */
 function isTimePhrase(part: string): boolean {
@@ -232,16 +245,21 @@ export function parseAddress(text: string): { address: AddressDraft; badPincode:
   const NEAR_AFTER = '\\s*(?:ke (?:paas|pas|saamne|samne|peeche|piche)|के (?:पास|सामने|पीछे)|அருகில்|பக்கத்தில்|எதிரில்)';
   const lm = new RegExp(`([^,.।]+?)${NEAR_AFTER}`, 'i').exec(t)
     ?? /(?:landmark(?: is| hai)?|लैंडमार्क|near(?: to)?|opposite|opp\.?|behind|next to|beside)\s*:?\s*([^,.।]+)/i.exec(t);
-  if (lm) { address.landmark = clean(lm[1]); t = t.replace(lm[0], ' '); }
+  const noLandmark = /(?<![a-z])no landmark(?: near ?by)?|landmark (?:nahi|nahin|nhi)(?: hai)?/i.exec(t);
+  if (noLandmark) { address.landmark = ''; t = t.replace(noLandmark[0], ' '); }
+  else if (lm) { address.landmark = clean(lm[1]); t = t.replace(lm[0], ' '); }
 
-  const looksLikeAddress = ADDRESS_WORDS.test(t) && /\d/.test(t);
+  // Next to a pincode, "B-404, Wakad" is an address even without a word like "road".
+  const isAddress = (s: string) => /\d/.test(s) && (ADDRESS_WORDS.test(s)
+    || (address.pincode !== undefined && /\p{L}{3}/u.test(s) && !isTimePhrase(s) && parseHour(norm(s)) === null));
+  const looksLikeAddress = isAddress(t);
   if (looksLikeAddress) {
     // Keep only comma parts of address-like sentences; drop chatter ("hai", "kal shaam ko aana").
     address.line1 = t.split(/[.।!?\n](?=\s|$)/)
-      .filter((sentence) => ADDRESS_WORDS.test(sentence) && /\d/.test(sentence))
+      .filter(isAddress)
       .flatMap((sentence) => clean(sentence).replace(LEAD_IN, '').split(','))
       .map(clean)
-      .filter((part) => part && !/^(?:hai|है|and|aur|और)(?:\s|$)/i.test(part) && !isTimePhrase(part))
+      .filter((part) => part && !/\d{10}|^(?:please )?call /i.test(part) && !/^(?:hai|है|and|aur|और)(?:\s|$)/i.test(part) && !isTimePhrase(part))
       .join(', ');
     if (address.line1) for (const part of address.line1.split(', ')) t = t.replace(part, ' ');
     else delete address.line1;
@@ -266,15 +284,17 @@ export function understand(text: string, today: string): Understanding {
     lang: detectLang(text),
     stop: stopWhole || hit(t, STOP_PHRASE),
     abuse: hit(t, ABUSE),
-    human: hit(t, HUMAN),
+    human: hit(t, HUMAN) || hit(t, ALREADY_PAID) || (hit(t, CALL_ME) && !when.date && !when.slot && Object.keys(address).length === 0),
     concession: hit(t, CONCESSION),
     rto: !keep && (notOrdered || cancel || dontWant),
     notOrdered,
     prepaid: hit(t, PREPAID) && !hit(t, NOT_PREPAID),
     offTopic: hit(t, OFF_TOPIC),
     askInfo: hit(t, ASK_INFO),
-    yes: hit(t, YES) && !no,
+    // "Great" alone is a yes; "recommend a good phone" is not.
+    yes: (hit(t, YES) || /^(?:k|great|good|cool)$/.test(bare)) && !no,
     no,
+    bareNo: no && bare.split(/\s+/).length <= 3,
     ...when,
     address,
     badPincode,
