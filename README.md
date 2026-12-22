@@ -2,7 +2,7 @@
 
 An agent that messages customers after a failed delivery, in English, Hinglish, Hindi or Tamil. It fixes the slot, address or payment and saves the result in the TMS. The desk watches everything in an ops console and can take over.
 
-**Live link:** not deployed yet.
+**Live link:** https://dellivery-ndr-rescue-o1hu.onrender.com
 
 [Discovery note](docs/discovery.md) · [Architecture](ARCHITECTURE.md)
 
