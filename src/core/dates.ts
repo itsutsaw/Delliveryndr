@@ -28,3 +28,8 @@ export function dateProblem(date: string, slot: Slot | undefined, now: Date): Da
 export function bookableDates(now: Date): string[] {
   return [1, 2, 3].map((n) => addDays(istDate(now), n)).filter((d) => weekday(d) !== 0);
 }
+/** Customers are not messaged first between 9 PM and 8 AM, India time. */
+export function isQuietTime(now: Date): boolean {
+  const hour = istHour(now);
+  return hour >=21 || hour <=7;
+}
